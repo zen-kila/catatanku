@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CatatanKu - Catatan & Galeri Pribadi</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Identity Services (GIS) untuk Login Google OAuth2 -->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        stone: {
+                            50: '#fafaf9',
+                            100: '#f5f5f4',
+                            200: '#e7e5e4',
+                            300: '#d6d3d1',
+                            400: '#a8a29e',
+                            500: '#78716c',
+                            600: '#57534e',
+                            700: '#44403c',
+                            800: '#292524',
+                            900: '#1c1917',
+                        },
+                        sage: {
+                            50: '#f4f7f5',
+                            100: '#e3ebe6',
+                            200: '#c7d7cd',
+                            500: '#5c826b',
+                            600: '#476854',
+                            700: '#395343',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Kustomisasi scrollbar agar lebih halus */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f5f5f4;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #d6d3d1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a8a29e;
+        }
+        /* Animasi halus untuk modal dan notifikasi */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.97); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.2s ease-out forwards;
+        }
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-slide-up {
+            animation: slideUp 0.25s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="bg-stone-50 text-stone-800 font-sans antialiased min-h-screen flex flex-col selection:bg-sage-200 selection:text-stone-900">
+
+    <!-- Header / Navigasi Atas -->
+    <header class="sticky top-0 z-30 bg-white/85 backdrop-blur-md border-b border-stone-200/80 shadow-sm">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <!-- Logo -->
+            <div class="flex items-center gap-2.5 shrink-0">
+                <div class="w-9 h-9 rounded-xl bg-sage-600 text-white flex items-center justify-center shadow-sm">
+                    <i data-lucide="notebook-pen" class="w-5 h-5"></i>
+                </div>
+                <span class="font-bold text-lg tracking-tight text-stone-900 hidden sm:block">CatatanKu</span>
+            </div>
+
+            <!-- Menu Pencarian (Real-time Search Bar) -->
+            <div class="flex-1 max-w-md relative group">
+                <i data-lucide="search" class="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 group-focus-within:text-sage-600 transition-colors"></i>
+                <input 
+                    type="text" 
+                    id="searchInput"
+                    placeholder="Cari judul atau isi catatan..." 
+                    class="w-full pl-10 pr-9 py-2 bg-stone-100/90 hover:bg-stone-100 focus:bg-white text-sm text-stone-800 placeholder-stone-400 rounded-xl border border-transparent focus:border-sage-500/50 focus:ring-2 focus:ring-sage-500/20 outline-none transition-all"
+                >
+                <button 
+                    id="clearSearchBtn" 
+                    class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-stone-400 hover:text-stone-600 rounded-lg"
+                    title="Hapus pencarian"
+                >
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
+            </div>
+
+            <!-- Aksi Kanan: Sync Google Drive & Buat Catatan Baru -->
+            <div class="flex items-center gap-2 shrink-0">
+                <!-- Status & Pengaturan Sinkronisasi Google Drive -->
+                <button 
+                    id="openSyncSettingsBtn"
+                    class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-stone-100 hover:bg-stone-200/80 text-stone-600 transition-colors cursor-pointer"
+                    title="Pengaturan Sinkronisasi Google Drive"
+                >
+                    <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-stone-400"></span>
+                    <span id="syncStatusLabel">Tersimpan Lokal</span>
+                </button>
+
+                <!-- Tombol Sinkronkan Manual (tampil saat sudah login) -->
+                <button 
+                    id="manualSyncBtn"
+                    class="hidden p-2 text-sage-700 bg-sage-50 hover:bg-sage-100 border border-sage-200 rounded-xl transition-colors cursor-pointer"
+                    title="Sinkronkan Sekarang ke Google Drive"
+                >
+                    <i data-lucide="refresh-cw" id="manualSyncIcon" class="w-4 h-4"></i>
+                </button>
+
+                <!-- Tombol Login / Logout Google -->
+                <button 
+                    id="googleAuthBtn"
+                    class="inline-flex items-center gap-2 px-3 py-2 bg-white hover:bg-stone-50 text-stone-700 border border-stone-200 text-xs sm:text-sm font-medium rounded-xl shadow-sm transition-all cursor-pointer"
+                    title="Hubungkan dengan Google Drive"
+                >
+                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                        <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                        <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                        <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                        <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                    </svg>
+                    <span id="googleAuthBtnText" class="hidden sm:inline">Masuk Google</span>
+                </button>
+
+                <!-- Tombol Buat Catatan Baru -->
+                <button 
+                    id="openCreateModalBtn"
+                    class="shrink-0 inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 bg-sage-600 hover:bg-sage-700 active:scale-95 text-white text-sm font-medium rounded-xl shadow-sm transition-all cursor-pointer"
+                >
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Catatan Baru</span>
+                    <span class="sm:hidden">Baru</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Konten Utama -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        
+        <!-- Baris Filter & Statistik -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+            <div class="flex items-center gap-2 bg-stone-200/60 p-1 rounded-xl w-fit">
+                <button 
+                    data-filter="all" 
+                    class="filter-btn active px-4 py-1.5 rounded-lg text-sm font-medium transition-all bg-white text-stone-900 shadow-sm cursor-pointer"
+                >
+                    Semua Catatan
+                </button>
+                <button 
+                    data-filter="image" 
+                    class="filter-btn inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-sm font-medium transition-all text-stone-600 hover:text-stone-900 cursor-pointer"
+                >
+                    <i data-lucide="image" class="w-3.5 h-3.5"></i>
+                    <span>Dengan Gambar</span>
+                </button>
+            </div>
+
+            <p id="notesCountText" class="text-sm text-stone-500 font-medium">
+                Memuat catatan...
+            </p>
+        </div>
+
+        <!-- Grid Daftar Catatan -->
+        <div id="notesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            <!-- Kartu catatan akan dirender di sini oleh JavaScript -->
+        </div>
+
+        <!-- Keadaan Kosong (Empty State) -->
+        <div id="emptyState" class="hidden flex-col items-center justify-center py-20 px-4 text-center">
+            <div class="w-16 h-16 rounded-2xl bg-stone-100 border border-stone-200 flex items-center justify-center mb-4 text-stone-400">
+                <i data-lucide="file-text" class="w-8 h-8"></i>
+            </div>
+            <h3 id="emptyStateTitle" class="text-lg font-semibold text-stone-800 mb-1">Belum ada catatan</h3>
+            <p id="emptyStateDesc" class="text-sm text-stone-500 max-w-sm mb-6">
+                Mulai abadikan ide, pengingat, atau momen penting beserta gambarnya di sini.
+            </p>
+            <button 
+                id="emptyStateBtn"
+                class="inline-flex items-center gap-2 px-4 py-2 bg-stone-800 hover:bg-stone-900 text-white text-sm font-medium rounded-xl transition-colors cursor-pointer"
+            >
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>Buat Catatan Pertama</span>
+            </button>
+        </div>
+    </main>
+
+    <!-- Footer Sederhana -->
+    <footer class="border-t border-stone-200/70 bg-white py-4 mt-auto">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-stone-400">
+            <p>CatatanKu &copy; 2026 &mdash; Disimpan secara lokal di browser Anda.</p>
+            <p class="flex items-center gap-1">
+                <i data-lucide="hard-drive" class="w-3.5 h-3.5"></i>
+                <span id="storageUsageText">Menggunakan penyimpanan lokal</span>
+            </p>
+        </div>
+    </footer>
+
+    <!-- MODAL 1: Tambah Catatan Baru -->
+    <div id="createModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/50 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-xl border border-stone-200 w-full max-w-lg max-h-[92vh] flex flex-col overflow-hidden animate-fade-in">
+            <!-- Header Modal -->
+            <div class="px-6 py-4 border-b border-stone-100 flex items-center justify-between">
+                <h2 class="text-lg font-semibold text-stone-900">Buat Catatan Baru</h2>
+                <button id="closeCreateModalBtn" class="p-1.5 text-stone-400 hover:text-stone-700 hover:bg-stone-100 rounded-lg transition-colors cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Form Isi Modal -->
+            <form id="noteForm" class="p-6 overflow-y-auto space-y-4">
+                <div>
+                    <label for="noteTitle" class="block text-sm font-medium text-stone-700 mb-1.5">Judul Catatan</label>
+                    <input 
+                        type="text" 
+                        id="noteTitle" 
+                        required
+                        maxlength="100"
+                        placeholder="Contoh: Rencana Liburan Akhir Pekan"
+                        class="w-full px-3.5 py-2.5 bg-stone-50 focus:bg-white text-sm text-stone-900 rounded-xl border border-stone-200 focus:border-sage-500 focus:ring-2 focus:ring-sage-500/20 outline-none transition-all"
+                    >
+                </div>
+
+                <div>
+                    <label for="noteContent" class="block text-sm font-medium text-stone-700 mb-1.5">Isi Catatan</label>
+                    <textarea 
+                        id="noteContent" 
+                        rows="5" 
+                        required
+                        placeholder="Tulis detail catatan Anda di sini..."
+                        class="w-full px-3.5 py-2.5 bg-stone-50 focus:bg-white text-sm text-stone-900 rounded-xl border border-stone-200 focus:border-sage-500 focus:ring-2 focus:ring-sage-500/20 outline-none transition-all resize-y"
+                    ></textarea>
+                </div>
+
+                <!-- Upload Gambar -->
+                <div>
+                    <label class="block text-sm font-medium text-stone-700 mb-1.5">Lampirkan Gambar <span class="text-stone-400 font-normal">(Opsional)</span></label>
+                    
+                    <!-- Area Drop / Klik Upload -->
+                    <div 
+                        id="uploadDropzone"
+                        class="relative border-2 border-dashed border-stone-300 hover:border-sage-500 rounded-xl p-5 text-center cursor-pointer bg-stone-50/70 hover:bg-sage-50/40 transition-colors"
+                    >
+                        <input 
+                            type="file" 
+                            id="noteImageInput" 
+                            accept="image/*" 
+                            class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                        >
+                        <div class="flex flex-col items-center gap-2 pointer-events-none">
+                            <div class="w-10 h-10 rounded-full bg-white border border-stone-200 flex items-center justify-center text-sage-600 shadow-sm">
+                                <i data-lucide="image-plus" class="w-5 h-5"></i>
+                            </div>
+                            <p class="text-sm font-medium text-stone-700">Klik untuk pilih gambar</p>
+                            <p class="text-xs text-stone-400">PNG, JPG, atau WEBP (otomatis dioptimalkan untuk penyimpanan lokal)</p>
+                        </div>
+                    </div>
+
+                    <!-- Pratinjau Gambar yang Diunggah -->
+                    <div id="imagePreviewContainer" class="hidden mt-3 relative rounded-xl overflow-hidden border border-stone-200 bg-stone-100">
+                        <img id="imagePreview" src="" alt="Pratinjau gambar" class="w-full max-h-56 object-cover">
+                        <button 
+                            type="button" 
+                            id="removeImageBtn"
+                            class="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-2.5 py-1.5 bg-stone-900/75 hover:bg-red-600 text-white text-xs font-medium rounded-lg backdrop-blur-sm transition-colors cursor-pointer"
+                        >
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            <span>Hapus</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tombol Aksi Modal -->
+                <div class="pt-3 flex items-center justify-end gap-2.5 border-t border-stone-100">
+                    <button 
+                        type="button" 
+                        id="cancelCreateModalBtn"
+                        class="px-4 py-2 text-sm font-medium text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-xl transition-colors cursor-pointer"
+                    >
+                        Batal
+                    </button>
+                    <button 
+                        type="submit" 
+                        class="px-5 py-2 bg-sage-600 hover:bg-sage-700 text-white text-sm font-medium rounded-xl shadow-sm transition-colors cursor-pointer"
+                    >
+                        Simpan Catatan
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 2: Lihat Detail Catatan -->
+    <div id="viewModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-2xl border border-stone-200 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-fade-in">
+            <!-- Header Modal Detail -->
+            <div class="px-6 py-4 border-b border-stone-100 flex items-start justify-between gap-4">
+                <div>
+                    <h2 id="viewNoteTitle" class="text-xl font-bold text-stone-900 leading-snug"></h2>
+                    <div class="flex items-center gap-1.5 mt-1 text-xs text-stone-400">
+                        <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                        <span id="viewNoteDate"></span>
+                    </div>
+                </div>
+                <button id="closeViewModalBtn" class="p-1.5 text-stone-400 hover:text-stone-700 hover:bg-stone-100 rounded-lg transition-colors shrink-0 cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Isi Modal Detail -->
+            <div class="p-6 overflow-y-auto space-y-5">
+                <div id="viewNoteImageWrapper" class="hidden rounded-xl overflow-hidden border border-stone-200 bg-stone-100">
+                    <img id="viewNoteImage" src="" alt="Gambar catatan" class="w-full max-h-[55vh] object-contain mx-auto bg-stone-900/5">
+                </div>
+                <div id="viewNoteContent" class="text-stone-700 text-sm sm:text-base leading-relaxed whitespace-pre-wrap break-words"></div>
+            </div>
+
+            <!-- Footer Modal Detail -->
+            <div class="px-6 py-3.5 bg-stone-50 border-t border-stone-100 flex items-center justify-between">
+                <button 
+                    id="deleteFromViewBtn"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                >
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    <span>Hapus Catatan</span>
+                </button>
+                <button 
+                    id="doneViewModalBtn"
+                    class="px-4 py-1.5 bg-stone-800 hover:bg-stone-900 text-white text-sm font-medium rounded-lg transition-colors cursor-pointer"
+                >
+                    Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 3: Konfirmasi Hapus (Pengganti confirm() bawaan) -->
+    <div id="deleteConfirmModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/50 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-xl border border-stone-200 w-full max-w-sm p-6 animate-fade-in">
+            <div class="w-11 h-11 rounded-full bg-red-50 text-red-600 flex items-center justify-center mb-4">
+                <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+            </div>
+            <h3 class="text-lg font-semibold text-stone-900 mb-1">Hapus catatan ini?</h3>
+            <p class="text-sm text-stone-500 mb-6">Catatan yang dihapus tidak dapat dikembalikan lagi.</p>
+            <div class="flex items-center justify-end gap-2.5">
+                <button 
+                    id="cancelDeleteBtn"
+                    class="px-4 py-2 text-sm font-medium text-stone-600 hover:bg-stone-100 rounded-xl transition-colors cursor-pointer"
+                >
+                    Batal
+                </button>
+                <button 
+                    id="confirmDeleteBtn"
+                    class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-xl transition-colors cursor-pointer"
+                >
+                    Ya, Hapus
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 4: Pengaturan Sinkronisasi Google Drive -->
+    <div id="syncSettingsModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/50 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-xl border border-stone-200 w-full max-w-md overflow-hidden animate-fade-in">
+            <div class="px-6 py-4 border-b border-stone-100 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-sage-50 text-sage-600 flex items-center justify-center">
+                        <i data-lucide="cloud" class="w-4 h-4"></i>
+                    </div>
+                    <h2 class="text-base font-semibold text-stone-900">Pengaturan Google Drive</h2>
+                </div>
+                <button id="closeSyncSettingsBtn" class="p-1.5 text-stone-400 hover:text-stone-700 hover:bg-stone-100 rounded-lg transition-colors cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-4">
+                <div class="p-3.5 rounded-xl bg-stone-50 border border-stone-200/80 text-xs text-stone-600 space-y-1.5">
+                    <p class="font-semibold text-stone-800">Status Koneksi Saat Ini:</p>
+                    <p id="syncModalStatusText">Belum terhubung ke Google Drive. Catatan disimpan lokal di browser.</p>
+                    <p id="syncModalFileInfo" class="hidden text-stone-500">File sinkronisasi: <code class="bg-stone-200/70 px-1.5 py-0.5 rounded">catatan_ku_sync.json</code></p>
+                </div>
+
+                <div>
+                    <label for="clientIdInput" class="block text-sm font-medium text-stone-700 mb-1.5">Google OAuth Client ID</label>
+                    <input 
+                        type="text" 
+                        id="clientIdInput" 
+                        placeholder="123456-abcdef.apps.googleusercontent.com"
+                        class="w-full px-3.5 py-2.5 bg-stone-50 focus:bg-white text-xs text-stone-900 rounded-xl border border-stone-200 focus:border-sage-500 focus:ring-2 focus:ring-sage-500/20 outline-none transition-all font-mono"
+                    >
+                    <p class="mt-1.5 text-[11px] text-stone-400 leading-relaxed">
+                        Dapatkan dari Google Cloud Console &gt; APIs &amp; Services &gt; Credentials. Jika Anda sudah mengisi konstanta <code class="text-stone-500">GOOGLE_CLIENT_ID</code> di dalam kode, kolom ini boleh dikosongkan.
+                    </p>
+                </div>
+
+                <div class="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100">
+                    <button 
+                        type="button" 
+                        id="signOutGoogleBtn"
+                        class="hidden px-3.5 py-2 text-xs font-medium text-red-600 hover:bg-red-50 rounded-xl transition-colors cursor-pointer"
+                    >
+                        Putuskan Akun Google
+                    </button>
+                    <div class="flex items-center gap-2 ml-auto">
+                        <button 
+                            type="button" 
+                            id="cancelSyncSettingsBtn"
+                            class="px-4 py-2 text-sm font-medium text-stone-600 hover:bg-stone-100 rounded-xl transition-colors cursor-pointer"
+                        >
+                            Tutup
+                        </button>
+                        <button 
+                            type="button" 
+                            id="saveClientIdBtn"
+                            class="px-4 py-2 bg-sage-600 hover:bg-sage-700 text-white text-sm font-medium rounded-xl shadow-sm transition-colors cursor-pointer"
+                        >
+                            Simpan ID
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notifikasi -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <script>
+        /**
+         * =========================================================================
+         * KONFIGURASI GOOGLE DRIVE SYNC
+         * =========================================================================
+         * Ganti nilai di bawah ini dengan Client ID Anda dari Google Cloud Console,
+         * ATAU masukkan langsung melalui tombol "Pengaturan" di header web.
+         */
+        const GOOGLE_CLIENT_ID = 'MASUKKAN_CLIENT_ID_ANDA_DI_SINI.apps.googleusercontent.com';
+        const DRIVE_SYNC_FILENAME = 'catatan_ku_sync.json';
+        const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+        const STORAGE_KEY = 'catatanku_notes_v1';
+        const CLIENT_ID_STORAGE_KEY = 'catatanku_google_client_id';
+
+        // State aplikasi
+        let notes = [];
+        let currentFilter = 'all'; // 'all' | 'image'
+        let searchQuery = '';
+        let currentUploadedImageBase64 = null;
+        let noteIdToView = null;
+        let noteIdToDelete = null;
+
+        // State Google Drive Sync
+        let tokenClient = null;
+        let accessToken = null;
+        let driveFileId = null;
+        let syncTimeout = null;
+        let isSyncing = false;
+        let lastSyncTime = null;
+
+        // Referensi Elemen DOM
+        const notesGrid = document.getElementById('notesGrid');
+        const emptyState = document.getElementById('emptyState');
+        const emptyStateTitle = document.getElementById('emptyStateTitle');
+        const emptyStateDesc = document.getElementById('emptyStateDesc');
+        const emptyStateBtn = document.getElementById('emptyStateBtn');
+        const notesCountText = document.getElementById('notesCountText');
+        const storageUsageText = document.getElementById('storageUsageText');
+
+        const searchInput = document.getElementById('searchInput');
+        const clearSearchBtn = document.getElementById('clearSearchBtn');
+        const filterBtns = document.querySelectorAll('.filter-btn');
+
+        // Modal Create
+        const createModal = document.getElementById('createModal');
+        const openCreateModalBtn = document.getElementById('openCreateModalBtn');
+        const closeCreateModalBtn = document.getElementById('closeCreateModalBtn');
+        const cancelCreateModalBtn = document.getElementById('cancelCreateModalBtn');
+        const noteForm = document.getElementById('noteForm');
+        const noteTitleInput = document.getElementById('noteTitle');
+        const noteContentInput = document.getElementById('noteContent');
+        const noteImageInput = document.getElementById('noteImageInput');
+        const uploadDropzone = document.getElementById('uploadDropzone');
+        const imagePreviewContainer = document.getElementById('imagePreviewContainer');
+        const imagePreview = document.getElementById('imagePreview');
+        const removeImageBtn = document.getElementById('removeImageBtn');
+
+        // Modal View
+        const viewModal = document.getElementById('viewModal');
+        const viewNoteTitle = document.getElementById('viewNoteTitle');
+        const viewNoteDate = document.getElementById('viewNoteDate');
+        const viewNoteImageWrapper = document.getElementById('viewNoteImageWrapper');
+        const viewNoteImage = document.getElementById('viewNoteImage');
+        const viewNoteContent = document.getElementById('viewNoteContent');
+        const closeViewModalBtn = document.getElementById('closeViewModalBtn');
+        const doneViewModalBtn = document.getElementById('doneViewModalBtn');
+        const deleteFromViewBtn = document.getElementById('deleteFromViewBtn');
+
+        // Modal Konfirmasi Hapus
+        const deleteConfirmModal = document.getElementById('deleteConfirmModal');
+        const cancelDeleteBtn = document.getElementById('cancelDeleteBtn');
+        const confirmDeleteBtn = document.getElementById('confirmDeleteBtn');
+
+        // Toast Container
+        const toastContainer = document.getElementById('toastContainer');
+
+        // Google Drive Sync Elements
+        const googleAuthBtn = document.getElementById('googleAuthBtn');
+        const googleAuthBtnText = document.getElementById('googleAuthBtnText');
+        const manualSyncBtn = document.getElementById('manualSyncBtn');
+        const manualSyncIcon = document.getElementById('manualSyncIcon');
+        const openSyncSettingsBtn = document.getElementById('openSyncSettingsBtn');
+        const syncStatusDot = document.getElementById('syncStatusDot');
+        const syncStatusLabel = document.getElementById('syncStatusLabel');
+        const syncSettingsModal = document.getElementById('syncSettingsModal');
+        const closeSyncSettingsBtn = document.getElementById('closeSyncSettingsBtn');
+        const cancelSyncSettingsBtn = document.getElementById('cancelSyncSettingsBtn');
+        const clientIdInput = document.getElementById('clientIdInput');
+        const saveClientIdBtn = document.getElementById('saveClientIdBtn');
+        const signOutGoogleBtn = document.getElementById('signOutGoogleBtn');
+        const syncModalStatusText = document.getElementById('syncModalStatusText');
+        const syncModalFileInfo = document.getElementById('syncModalFileInfo');
+
+        // --- Helper Google Client ID ---
+        function getActiveClientId() {
+            const saved = (localStorage.getItem(CLIENT_ID_STORAGE_KEY) || '').trim();
+            if (saved) return saved;
+            if (GOOGLE_CLIENT_ID && !GOOGLE_CLIENT_ID.includes('MASUKKAN_CLIENT_ID_ANDA')) {
+                return GOOGLE_CLIENT_ID.trim();
+            }
+            return '';
+        }
+
+        function setSyncStatus(state, message) {
+            if (state === 'local') {
+                syncStatusDot.className = 'w-2 h-2 rounded-full bg-stone-400';
+                syncStatusLabel.textContent = message || 'Tersimpan Lokal';
+                syncModalStatusText.textContent = 'Belum terhubung ke Google Drive. Semua catatan disimpan lokal di browser.';
+                syncModalFileInfo.classList.add('hidden');
+            } else if (state === 'syncing') {
+                syncStatusDot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+                syncStatusLabel.textContent = message || 'Menyinkronkan...';
+                manualSyncIcon.classList.add('animate-spin');
+            } else if (state === 'synced') {
+                syncStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+                syncStatusLabel.textContent = message || 'Tersinkron ke Drive';
+                manualSyncIcon.classList.remove('animate-spin');
+                syncModalStatusText.textContent = 'Terhubung ke Google Drive. Setiap perubahan otomatis disinkronkan.';
+                syncModalFileInfo.classList.remove('hidden');
+            } else if (state === 'error') {
+                syncStatusDot.className = 'w-2 h-2 rounded-full bg-red-500';
+                syncStatusLabel.textContent = message || 'Gagal Sinkron';
+                manualSyncIcon.classList.remove('animate-spin');
+            }
+        }
+
+        function formatShortTime(dateObj) {
+            return new Intl.DateTimeFormat('id-ID', {
+                hour: '2-digit',
+                minute: '2-digit'
+            }).format(dateObj);
+        }
+
+        // --- Inisialisasi Google Identity Services ---
+        function initGoogleTokenClient() {
+            const clientId = getActiveClientId();
+            if (!clientId || !window.google || !google.accounts || !google.accounts.oauth2) {
+                return false;
+            }
+            tokenClient = google.accounts.oauth2.initTokenClient({
+                client_id: clientId,
+                scope: DRIVE_SCOPE,
+                callback: async (tokenResponse) => {
+                    if (tokenResponse.error) {
+                        console.error('GIS Error:', tokenResponse);
+                        showToast('Login Google dibatalkan atau gagal.', 'error');
+                        setSyncStatus('local');
+                        return;
+                    }
+                    accessToken = tokenResponse.access_token;
+                    updateAuthUI(true);
+                    showToast('Berhasil terhubung ke Google Drive!');
+                    await syncFromDrive();
+                },
+            });
+            return true;
+        }
+
+        function updateAuthUI(isLoggedIn) {
+            if (isLoggedIn) {
+                googleAuthBtnText.textContent = 'Terhubung';
+                googleAuthBtn.classList.add('border-sage-300', 'bg-sage-50', 'text-sage-700');
+                manualSyncBtn.classList.remove('hidden');
+                signOutGoogleBtn.classList.remove('hidden');
+            } else {
+                googleAuthBtnText.textContent = 'Masuk Google';
+                googleAuthBtn.classList.remove('border-sage-300', 'bg-sage-50', 'text-sage-700');
+                manualSyncBtn.classList.add('hidden');
+                signOutGoogleBtn.classList.add('hidden');
+                setSyncStatus('local');
+            }
+        }
+
+        // --- Operasi Google Drive API v3 ---
+        async function findDriveSyncFile() {
+            const query = encodeURIComponent(`name = '${DRIVE_SYNC_FILENAME}' and trashed = false`);
+            const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name,modifiedTime)&spaces=drive`, {
+                headers: { Authorization: `Bearer ${accessToken}` }
+            });
+            if (!res.ok) throw new Error('Gagal mencari file di Google Drive');
+            const data = await res.json();
+            return data.files && data.files.length > 0 ? data.files[0] : null;
+        }
+
+        async function syncFromDrive() {
+            if (!accessToken || isSyncing) return;
+            isSyncing = true;
+            setSyncStatus('syncing', 'Memuat Drive...');
+            try {
+                const file = await findDriveSyncFile();
+                if (file) {
+                    driveFileId = file.id;
+                    const res = await fetch(`https://www.googleapis.com/drive/v3/files/${driveFileId}?alt=media`, {
+                        headers: { Authorization: `Bearer ${accessToken}` }
+                    });
+                    if (!res.ok) throw new Error('Gagal mengunduh file catatan dari Drive');
+                    const remoteNotes = await res.json();
+                    if (Array.isArray(remoteNotes)) {
+                        // Gabungkan catatan lokal dan Drive berdasarkan ID (prioritaskan versi terbaru)
+                        const mergedMap = new Map();
+                        [...notes, ...remoteNotes].forEach(n => {
+                            if (!n || !n.id) return;
+                            const existing = mergedMap.get(n.id);
+                            if (!existing || new Date(n.createdAt) >= new Date(existing.createdAt)) {
+                                mergedMap.set(n.id, n);
+                            }
+                        });
+                        notes = Array.from(mergedMap.values()).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
+                        renderNotes();
+                        updateStorageInfo();
+                    }
+                }
+                await pushToDrive();
+            } catch (err) {
+                console.error(err);
+                setSyncStatus('error', 'Gagal Sinkron');
+                showToast('Gagal mengambil data dari Google Drive.', 'error');
+            } finally {
+                isSyncing = false;
+            }
+        }
+
+        async function pushToDrive() {
+            if (!accessToken) return;
+            setSyncStatus('syncing', 'Menyimpan Drive...');
+            try {
+                if (!driveFileId) {
+                    const existing = await findDriveSyncFile();
+                    if (existing) driveFileId = existing.id;
+                }
+
+                const fileMetadata = {
+                    name: DRIVE_SYNC_FILENAME,
+                    mimeType: 'application/json'
+                };
+                const fileContent = JSON.stringify(notes);
+                const boundary = '-------CatatanKuSyncBoundary' + Date.now();
+                const multipartBody =
+                    `--${boundary}\r\n` +
+                    `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+                    `${JSON.stringify(fileMetadata)}\r\n` +
+                    `--${boundary}\r\n` +
+                    `Content-Type: application/json\r\n\r\n` +
+                    `${fileContent}\r\n` +
+                    `--${boundary}--`;
+
+                const url = driveFileId
+                    ? `https://www.googleapis.com/upload/drive/v3/files/${driveFileId}?uploadType=multipart`
+                    : `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart`;
+                const method = driveFileId ? 'PATCH' : 'POST';
+
+                const res = await fetch(url, {
+                    method,
+                    headers: {
+                        Authorization: `Bearer ${accessToken}`,
+                        'Content-Type': `multipart/related; boundary=${boundary}`
+                    },
+                    body: multipartBody
+                });
+
+                if (!res.ok) throw new Error('Gagal mengunggah ke Google Drive');
+                const result = await res.json();
+                if (result.id) driveFileId = result.id;
+
+                lastSyncTime = new Date();
+                setSyncStatus('synced', `Drive • ${formatShortTime(lastSyncTime)}`);
+            } catch (err) {
+                console.error(err);
+                setSyncStatus('error', 'Gagal Sinkron');
+                showToast('Gagal menyimpan perubahan ke Google Drive.', 'error');
+            }
+        }
+
+        function scheduleDriveSync() {
+            if (!accessToken) return;
+            clearTimeout(syncTimeout);
+            setSyncStatus('syncing', 'Menunggu sync...');
+            syncTimeout = setTimeout(() => {
+                pushToDrive();
+            }, 1200);
+        }
+
+        function handleGoogleAuthClick() {
+            if (accessToken) {
+                openSyncSettingsModal();
+                return;
+            }
+            if (window.location.protocol === 'file:') {
+                showToast('Login Google tidak bisa dijalankan dari file://. Gunakan Live Server atau hosting seperti Netlify.', 'error');
+                openSyncSettingsModal();
+                return;
+            }
+            const clientId = getActiveClientId();
+            if (!clientId) {
+                showToast('Silakan masukkan Google Client ID terlebih dahulu.', 'error');
+                openSyncSettingsModal();
+                return;
+            }
+            if (!tokenClient) {
+                const ok = initGoogleTokenClient();
+                if (!ok) {
+                    showToast('Library Google belum siap. Coba lagi beberapa detik.', 'error');
+                    return;
+                }
+            }
+            tokenClient.requestAccessToken({ prompt: 'consent' });
+        }
+
+        function handleGoogleSignOut() {
+            if (accessToken && window.google && google.accounts && google.accounts.oauth2) {
+                google.accounts.oauth2.revoke(accessToken, () => {});
+            }
+            accessToken = null;
+            driveFileId = null;
+            updateAuthUI(false);
+            syncSettingsModal.classList.add('hidden');
+            showToast('Akun Google Drive telah diputuskan.');
+        }
+
+        function openSyncSettingsModal() {
+            clientIdInput.value = localStorage.getItem(CLIENT_ID_STORAGE_KEY) || '';
+            syncSettingsModal.classList.remove('hidden');
+        }
+
+        // --- Inisialisasi ---
+        function init() {
+            loadNotes();
+            renderNotes();
+            updateStorageInfo();
+            lucide.createIcons();
+            bindEvents();
+        }
+
+        // Memuat catatan dari localStorage atau memberi contoh awal jika benar-benar kosong
+        function loadNotes() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    notes = JSON.parse(raw);
+                } else {
+                    // Contoh catatan sambutan pertama kali
+                    notes = [
+                        {
+                            id: 'welcome-1',
+                            title: 'Selamat Datang di CatatanKu!',
+                            content: 'Ini adalah catatan pertamamu. Anda dapat:\n• Membuat catatan baru beserta gambar\n• Mencari catatan secara real-time melalui kolom pencarian di atas\n• Memfilter catatan yang memiliki gambar saja\n• Mengklik kartu catatan ini untuk melihat detail penuh\n\nSemua data disimpan secara aman di penyimpanan lokal browser Anda.',
+                            image: null,
+                            createdAt: new Date().toISOString()
+                        }
+                    ];
+                    saveNotesToStorage();
+                }
+            } catch (err) {
+                console.error('Gagal memuat catatan:', err);
+                notes = [];
+                showToast('Gagal memuat data dari penyimpanan lokal.', 'error');
+            }
+        }
+
+        function saveNotesToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
+                updateStorageInfo();
+                scheduleDriveSync();
+                return true;
+            } catch (err) {
+                console.error('Gagal menyimpan ke localStorage:', err);
+                showToast('Penyimpanan penuh! Coba gunakan gambar berukuran lebih kecil atau hapus catatan lama.', 'error');
+                return false;
+            }
+        }
+
+        function updateStorageInfo() {
+            try {
+                const data = localStorage.getItem(STORAGE_KEY) || '';
+                const kb = (new Blob([data]).size / 1024).toFixed(1);
+                storageUsageText.textContent = `Penyimpanan terpakai: ${kb} KB`;
+            } catch (e) {
+                storageUsageText.textContent = 'Menggunakan penyimpanan lokal';
+            }
+        }
+
+        // Format tanggal Indonesia
+        function formatDate(isoString) {
+            const date = new Date(isoString);
+            return new Intl.DateTimeFormat('id-ID', {
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            }).format(date);
+        }
+
+        // Escape HTML untuk mencegah XSS
+        function escapeHTML(str) {
+            return str
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        // --- Render Daftar Catatan ---
+        function renderNotes() {
+            const query = searchQuery.trim().toLowerCase();
+
+            const filteredNotes = notes.filter(note => {
+                const matchesFilter = currentFilter === 'all' || (currentFilter === 'image' && note.image);
+                const matchesSearch = !query || 
+                    note.title.toLowerCase().includes(query) || 
+                    note.content.toLowerCase().includes(query);
+                return matchesFilter && matchesSearch;
+            });
+
+            // Perbarui teks jumlah catatan
+            if (query || currentFilter !== 'all') {
+                notesCountText.textContent = `Menampilkan ${filteredNotes.length} dari ${notes.length} catatan`;
+            } else {
+                notesCountText.textContent = `${notes.length} catatan tersimpan`;
+            }
+
+            if (filteredNotes.length === 0) {
+                notesGrid.innerHTML = '';
+                notesGrid.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+                emptyState.classList.add('flex');
+
+                if (query) {
+                    emptyStateTitle.textContent = 'Tidak ada hasil ditemukan';
+                    emptyStateDesc.textContent = `Tidak ada catatan yang cocok dengan kata kunci "${searchQuery}".`;
+                    emptyStateBtn.classList.add('hidden');
+                } else if (currentFilter === 'image') {
+                    emptyStateTitle.textContent = 'Belum ada catatan bergambar';
+                    emptyStateDesc.textContent = 'Tambahkan gambar saat membuat catatan baru agar muncul di sini.';
+                    emptyStateBtn.classList.remove('hidden');
+                } else {
+                    emptyStateTitle.textContent = 'Belum ada catatan';
+                    emptyStateDesc.textContent = 'Mulai abadikan ide, pengingat, atau momen penting beserta gambarnya di sini.';
+                    emptyStateBtn.classList.remove('hidden');
+                }
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            emptyState.classList.remove('flex');
+            notesGrid.classList.remove('hidden');
+
+            notesGrid.innerHTML = filteredNotes.map(note => {
+                const hasImage = Boolean(note.image);
+                const safeTitle = escapeHTML(note.title);
+                const safeContent = escapeHTML(note.content);
+                const dateLabel = formatDate(note.createdAt);
+
+                return `
+                    <article 
+                        class="note-card group bg-white rounded-2xl border border-stone-200/90 hover:border-sage-500/50 shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col cursor-pointer"
+                        data-id="${note.id}"
+                    >
+                        ${hasImage ? `
+                            <div class="relative h-44 w-full bg-stone-100 overflow-hidden border-b border-stone-100">
+                                <img 
+                                    src="${note.image}" 
+                                    alt="${safeTitle}" 
+                                    class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                    loading="lazy"
+                                >
+                            </div>
+                        ` : ''}
+                        <div class="p-5 flex-1 flex flex-col">
+                            <h3 class="font-semibold text-stone-900 text-base leading-snug mb-2 line-clamp-2 group-hover:text-sage-700 transition-colors">
+                                ${safeTitle}
+                            </h3>
+                            <p class="text-sm text-stone-500 leading-relaxed whitespace-pre-line ${hasImage ? 'line-clamp-3' : 'line-clamp-5'} flex-1">
+                                ${safeContent}
+                            </p>
+                            <div class="mt-4 pt-3 border-t border-stone-100 flex items-center justify-between gap-2">
+                                <span class="text-xs text-stone-400 flex items-center gap-1.5">
+                                    <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+                                    ${dateLabel}
+                                </span>
+                                <button 
+                                    class="delete-card-btn p-1.5 text-stone-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                                    data-id="${note.id}"
+                                    title="Hapus catatan"
+                                >
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // --- Toast Notifikasi ---
+        function showToast(message, type = 'success') {
+            const toast = document.createElement('div');
+            const bgClass = type === 'error' ? 'bg-red-600' : 'bg-stone-800';
+            const iconName = type === 'error' ? 'alert-circle' : 'check-circle-2';
+
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 ${bgClass} text-white text-sm font-medium rounded-xl shadow-lg animate-slide-up`;
+            toast.innerHTML = `
+                <i data-lucide="${iconName}" class="w-4 h-4 shrink-0"></i>
+                <span>${escapeHTML(message)}</span>
+            `;
+            toastContainer.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(10px)';
+                toast.style.transition = 'all 0.2s ease';
+                setTimeout(() => toast.remove(), 200);
+            }, 3000);
+        }
+
+        // --- Kompresi ringan gambar sebelum disimpan ke base64 ---
+        function handleImageFile(file) {
+            if (!file || !file.type.startsWith('image/')) {
+                showToast('Harap pilih file gambar yang valid (JPG, PNG, WEBP).', 'error');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    const MAX_WIDTH = 1000;
+                    const MAX_HEIGHT = 1000;
+                    let width = img.width;
+                    let height = img.height;
+
+                    if (width > height && width > MAX_WIDTH) {
+                        height *= MAX_WIDTH / width;
+                        width = MAX_WIDTH;
+                    } else if (height > MAX_HEIGHT) {
+                        width *= MAX_HEIGHT / height;
+                        height = MAX_HEIGHT;
+                    }
+
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, width, height);
+
+                    // Konversi ke base64 JPEG kualitas 0.8 agar hemat kuota localStorage
+                    currentUploadedImageBase64 = canvas.toDataURL('image/jpeg', 0.8);
+                    imagePreview.src = currentUploadedImageBase64;
+                    imagePreviewContainer.classList.remove('hidden');
+                    uploadDropzone.classList.add('hidden');
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function resetImagePreview() {
+            currentUploadedImageBase64 = null;
+            noteImageInput.value = '';
+            imagePreview.src = '';
+            imagePreviewContainer.classList.add('hidden');
+            uploadDropzone.classList.remove('hidden');
+        }
+
+        // --- Kontrol Modal ---
+        function openCreateModal() {
+            noteForm.reset();
+            resetImagePreview();
+            createModal.classList.remove('hidden');
+            setTimeout(() => noteTitleInput.focus(), 50);
+        }
+
+        function closeCreateModal() {
+            createModal.classList.add('hidden');
+        }
+
+        function openViewModal(id) {
+            const note = notes.find(n => n.id === id);
+            if (!note) return;
+
+            noteIdToView = id;
+            viewNoteTitle.textContent = note.title;
+            viewNoteDate.textContent = formatDate(note.createdAt);
+            viewNoteContent.textContent = note.content;
+
+            if (note.image) {
+                viewNoteImage.src = note.image;
+                viewNoteImageWrapper.classList.remove('hidden');
+            } else {
+                viewNoteImage.src = '';
+                viewNoteImageWrapper.classList.add('hidden');
+            }
+
+            viewModal.classList.remove('hidden');
+        }
+
+        function closeViewModal() {
+            viewModal.classList.add('hidden');
+            noteIdToView = null;
+        }
+
+        function openDeleteConfirm(id) {
+            noteIdToDelete = id;
+            deleteConfirmModal.classList.remove('hidden');
+        }
+
+        function closeDeleteConfirm() {
+            deleteConfirmModal.classList.add('hidden');
+            noteIdToDelete = null;
+        }
+
+        // --- Event Listeners ---
+        function bindEvents() {
+            // Pencarian real-time
+            searchInput.addEventListener('input', (e) => {
+                searchQuery = e.target.value;
+                clearSearchBtn.classList.toggle('hidden', !searchQuery);
+                renderNotes();
+            });
+
+            clearSearchBtn.addEventListener('click', () => {
+                searchQuery = '';
+                searchInput.value = '';
+                clearSearchBtn.classList.add('hidden');
+                searchInput.focus();
+                renderNotes();
+            });
+
+            // Filter Cepat
+            filterBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    currentFilter = btn.dataset.filter;
+                    filterBtns.forEach(b => {
+                        if (b === btn) {
+                            b.className = 'filter-btn active inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-sm font-medium transition-all bg-white text-stone-900 shadow-sm cursor-pointer';
+                        } else {
+                            b.className = 'filter-btn inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-sm font-medium transition-all text-stone-600 hover:text-stone-900 cursor-pointer';
+                        }
+                    });
+                    renderNotes();
+                });
+            });
+
+            // Buka/Tutup Modal Create
+            openCreateModalBtn.addEventListener('click', openCreateModal);
+            emptyStateBtn.addEventListener('click', openCreateModal);
+            closeCreateModalBtn.addEventListener('click', closeCreateModal);
+            cancelCreateModalBtn.addEventListener('click', closeCreateModal);
+
+            // Upload Gambar
+            noteImageInput.addEventListener('change', (e) => {
+                if (e.target.files && e.target.files[0]) {
+                    handleImageFile(e.target.files[0]);
+                }
+            });
+
+            removeImageBtn.addEventListener('click', resetImagePreview);
+
+            // Submit Catatan Baru
+            noteForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const title = noteTitleInput.value.trim();
+                const content = noteContentInput.value.trim();
+                if (!title || !content) return;
+
+                const newNote = {
+                    id: 'note-' + Date.now(),
+                    title,
+                    content,
+                    image: currentUploadedImageBase64,
+                    createdAt: new Date().toISOString()
+                };
+
+                notes.unshift(newNote);
+                const saved = saveNotesToStorage();
+                if (saved) {
+                    closeCreateModal();
+                    renderNotes();
+                    showToast('Catatan berhasil disimpan!');
+                } else {
+                    notes.shift(); // batalkan jika kuota penuh
+                }
+            });
+
+            // Klik Kartu Catatan atau Tombol Hapus di Kartu (Event Delegation)
+            notesGrid.addEventListener('click', (e) => {
+                const deleteBtn = e.target.closest('.delete-card-btn');
+                if (deleteBtn) {
+                    e.stopPropagation();
+                    openDeleteConfirm(deleteBtn.dataset.id);
+                    return;
+                }
+
+                const card = e.target.closest('.note-card');
+                if (card) {
+                    openViewModal(card.dataset.id);
+                }
+            });
+
+            // Modal View Controls
+            closeViewModalBtn.addEventListener('click', closeViewModal);
+            doneViewModalBtn.addEventListener('click', closeViewModal);
+            deleteFromViewBtn.addEventListener('click', () => {
+                if (noteIdToView) {
+                    const id = noteIdToView;
+                    closeViewModal();
+                    openDeleteConfirm(id);
+                }
+            });
+
+            // Modal Konfirmasi Hapus
+            cancelDeleteBtn.addEventListener('click', closeDeleteConfirm);
+            confirmDeleteBtn.addEventListener('click', () => {
+                if (!noteIdToDelete) return;
+                notes = notes.filter(n => n.id !== noteIdToDelete);
+                saveNotesToStorage();
+                closeDeleteConfirm();
+                renderNotes();
+                showToast('Catatan telah dihapus.');
+            });
+
+            // Tutup modal saat klik area backdrop luar
+            [createModal, viewModal, deleteConfirmModal, syncSettingsModal].forEach(modal => {
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal) {
+                        modal.classList.add('hidden');
+                    }
+                });
+            });
+
+            // Tutup modal dengan tombol Escape
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    closeCreateModal();
+                    closeViewModal();
+                    closeDeleteConfirm();
+                    syncSettingsModal.classList.add('hidden');
+                }
+            });
+
+            // Google Drive Sync Event Listeners
+            googleAuthBtn.addEventListener('click', handleGoogleAuthClick);
+            openSyncSettingsBtn.addEventListener('click', openSyncSettingsModal);
+            closeSyncSettingsBtn.addEventListener('click', () => syncSettingsModal.classList.add('hidden'));
+            cancelSyncSettingsBtn.addEventListener('click', () => syncSettingsModal.classList.add('hidden'));
+            signOutGoogleBtn.addEventListener('click', handleGoogleSignOut);
+
+            manualSyncBtn.addEventListener('click', async () => {
+                if (!accessToken) return;
+                await syncFromDrive();
+                showToast('Sinkronisasi selesai!');
+            });
+
+            saveClientIdBtn.addEventListener('click', () => {
+                const val = clientIdInput.value.trim();
+                if (val) {
+                    localStorage.setItem(CLIENT_ID_STORAGE_KEY, val);
+                    tokenClient = null;
+                    initGoogleTokenClient();
+                    showToast('Google Client ID berhasil disimpan!');
+                } else {
+                    localStorage.removeItem(CLIENT_ID_STORAGE_KEY);
+                    tokenClient = null;
+                    showToast('Client ID kustom dihapus.');
+                }
+                syncSettingsModal.classList.add('hidden');
+            });
+        }
+
+        // Jalankan saat halaman siap
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
